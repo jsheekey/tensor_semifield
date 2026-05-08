@@ -6,6 +6,7 @@ n := 5;
 N := 10;
 F := GF(q);
 V := VectorSpace(F,N);
+W := VectorSpace(F,n);
 
 G := GL(n,q);
 
@@ -34,7 +35,17 @@ bas := [Transpose(Matrix(Transpose(L)[i]))*Matrix(Transpose(R)[i]):i in [1..Numb
 return sub<M|bas>;
 end function;
 
-ContainedSemifield := function(S);
+
+_,pts := PGL(n,q);
+
+M0 := sub<M|Basis(M)[n+1..n^2]>;
+XU := [Matrix(ExtendBasis(sub<W|u>,W)):u in pts];
+RowAnticodes := [sub<M|[y^-1*x:x in Basis(M0)]>:y in XU];
+ColumnAnticodes := [sub<M|[Transpose(a):a in Basis(b)]>:b in RowAnticodes];
+Anticodes := RowAnticodes cat ColumnAnticodes;
+
+
+ContainedSemifield := function(S,Anticodes);
 
 n := NumberOfRows(Rep(S));
 
@@ -42,9 +53,9 @@ n := NumberOfRows(Rep(S));
 //Output all n-dimensional subspaces of S
 //in which every nonzero element is invertible
 
-if exists{i:i in [1..n]|Basis(S)[i][1] ne IdentityMatrix(F,n)[i]} then
+if exists {b:b in Anticodes|Dimension(S) - Dimension(S meet b) lt n} then
   return {};
-    //In this case any n-dimensional subspace of S contains a nonzero matrix with zero first row 
+    //In this case any n-dimensional subspace of S contains a noninvertible nonzero matrix
   else
   E := [{x:a in sub<M|Basis(S)[n+1..N]>|Rank(x) eq n  where x is Basis(S)[i]+a}:i in [1..n]];
     //Each output space must have a basis whose i-th element is in E[i] 
@@ -57,8 +68,6 @@ if exists{i:i in [1..n]|Basis(S)[i][1] ne IdentityMatrix(F,n)[i]} then
   return new;
 end if;
 end function;
-
-
 
 AutMonToPerm := function(C);
 
@@ -115,7 +124,7 @@ sem := {};
 for i in [1..#T] do
   U := CodesToTensor(C,C^(T[i]));
   if Dimension(U) eq N then
-    time semnew := ContainedSemifield(U);
+    semnew := ContainedSemifield(U,Anticodes);
     sem := sem join semnew;
   end if;
 end for;
