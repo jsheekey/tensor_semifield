@@ -1,0 +1,139 @@
+
+//This program computes all possible semifields of order 243 and tensor rank 10 over the field of order 3
+
+q := 3;
+n := 5;
+N := 10;
+F := GF(q);
+V := VectorSpace(F,N);
+
+G := GL(n,q);
+
+
+I := IdentityMatrix(F,n);
+A := Matrix(F,n,n,[2,1,0,1,1,2,2,1,1,0,2,2,2,2,1,0,2,2,1,2,2,0,1,2,2]);
+Gen := HorizontalJoin(I,A);
+
+C := LinearCode(Gen);
+
+//C is a representative of the unique class of linear ternary [10,5,5] codes
+
+M := KMatrixSpace(F,n,n);
+
+
+CodesToTensor := function(CL,CR);
+
+//function to obtain a space W(L,R) spanned by rank one matrices from two matrices L and R
+//where L and R are the generator matrices of codes CL and CR respectively
+
+L := GeneratorMatrix(CL);
+R := GeneratorMatrix(CR);
+
+bas := [Transpose(Matrix(Transpose(L)[i]))*Matrix(Transpose(R)[i]):i in [1..NumberOfColumns(L)]];
+
+return sub<M|bas>;
+end function;
+
+ContainedSemifield := function(S);
+
+n := NumberOfRows(Rep(S));
+
+//Input a subspace S of n x n square matrices
+//Output all n-dimensional subspaces of S
+//in which every nonzero element is invertible
+
+if exists{i:i in [1..n]|Basis(S)[i][1] ne IdentityMatrix(F,n)[i]} then
+  return {};
+    //In this case any n-dimensional subspace of S contains a nonzero matrix with zero first row 
+  else
+  E := [{x:a in sub<M|Basis(S)[n+1..N]>|Rank(x) eq n  where x is Basis(S)[i]+a}:i in [1..n]];
+    //Each output space must have a basis whose i-th element is in E[i] 
+  start := {sub<M|a>:a in E[1]};
+  new := start;
+  for i in {2..n} do
+    new := {sub<M|a,b>:a in new,b in E[i]|forall{y:y in a|Determinant(y-b) ne 0}};
+      //Iteratively build subspaces where every non-zero element is invertible 
+  end for;
+  return new;
+end if;
+end function;
+
+
+
+AutMonToPerm := function(C);
+
+//function to obtain the permutation matrices arising from monomial equivalences of a linear code C
+
+G := GeneratorMatrix(C);
+A := AutomorphismGroup(C);
+#A;
+t,P := Aut(C);
+
+
+N := NumberOfColumns(G);
+n := NumberOfRows(G);
+GE,W := EchelonForm(G);
+
+cols := [Transpose(G)[i]:i in [1..N]];
+colpts := [sub<Parent(cols[i])|cols[i]>:i in [1..N]];
+Dvec := [];
+Pivec := [];
+
+for g in Generators(A) do
+  Y := Matrix([P(g)(G[i]):i in [1..n]]);
+  Ycols := [Transpose(Y)[i]:i in [1..N]];
+  pi := SymmetricGroup(N)![Index(colpts,sub<Parent(Ycols[i])|Ycols[i]>):i in [1..N]];
+  Pi := PermutationMatrix(F,pi);
+  D := DiagonalMatrix([rep{a:a in F|cols[i^(pi)] eq a*Ycols[i]}:i in [1..N]]);
+  Dvec := Dvec cat [D];
+  Pivec := Pivec cat [Pi];
+end for;
+
+Atest := sub<GL(N,q)|[Dvec[i]*Pivec[i]:i in [1..#Dvec]]>;
+
+perms := {SymmetricGroup(N)![rep{j:j in [1..N]|a[i,j] ne 0}:i in [1..N]]:a in Atest};
+return perms;
+
+end function;
+
+perms := AutMonToPerm(C);
+
+SN := SymmetricGroup(N);
+
+H := sub<SN|1>;
+  while #H lt #perms do
+  a := rep{a:a in perms|a notin H};
+  H := sub<SN|H,a>;
+  #H;
+end while;
+
+T := Transversal(SN,H);
+
+//It suffices to compute all semifield spread sets contained in CodesToTensor(C,C^g) for g in T
+
+sem := {};
+for i in [1..#T] do
+  U := CodesToTensor(C,C^(T[i]));
+  if Dimension(U) eq N then
+    time semnew := ContainedSemifield(U);
+    sem := sem join semnew;
+  end if;
+end for;
+
+//the set sem contains representatives of all possible semifield spread sets with tensor rank 10
+
+#sem;
+
+IsField := function(s);
+
+//function to determine if a spread set is equivalent to the spread set of a field
+
+A := Rep({a:a in s|Determinant(a) ne 0});
+sA := sub<M|[x*A^-1:x in Basis(s)]>;
+return forall{[a,b]:a in sA,b in Basis(sA)|a*b in sA};
+
+end function;
+
+{*IsField(s):s in sem*};
+
+//The field of order 243 has tensor rank 10 if and only if this multiset contains at least one occurrence of "true"
